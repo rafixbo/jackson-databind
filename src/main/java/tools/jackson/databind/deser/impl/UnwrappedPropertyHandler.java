@@ -193,8 +193,16 @@ public class UnwrappedPropertyHandler
      * @since 2.19
      */
     public PropertyValueBuffer processUnwrappedCreatorProperties(JsonParser originalParser,
-            DeserializationContext ctxt, PropertyValueBuffer values, TokenBuffer buffered)
+            DeserializationContext ctxt, PropertyValueBuffer values, TokenBuffer buffered,
+            boolean hasUnwrappedContent)
     {
+        // [databind#6672]: honor USE_NULL_FOR_EMPTY_UNWRAPPED for creator
+        // properties too, like _processUnwrapped does for fields/setters:
+        // if no unwrapped content was seen, assign null instead of an
+        // empty instance.
+        final boolean useNullForEmpty = !hasUnwrappedContent
+                && !_unwrappedPropertyNames.isEmpty()
+                && ctxt.isEnabled(DeserializationFeature.USE_NULL_FOR_EMPTY_UNWRAPPED);
         // [databind#5971]: honor active @JsonView -- skip creator properties not
         // visible in the active view rather than populating them from buffered input.
         final Class<?> activeView = ctxt.getActiveView();
@@ -202,8 +210,12 @@ public class UnwrappedPropertyHandler
             if ((activeView != null) && !prop.visibleInView(activeView)) {
                 continue;
             }
-            JsonParser p = buffered.asParserOnFirstToken(ctxt);
-            values.assignParameter(prop, prop.deserialize(p, ctxt));
+            if (useNullForEmpty) {
+                values.assignParameter(prop, null);
+            } else {
+                JsonParser p = buffered.asParserOnFirstToken(ctxt);
+                values.assignParameter(prop, prop.deserialize(p, ctxt));
+            }
         }
 
         return values;

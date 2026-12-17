@@ -280,6 +280,19 @@ public class UnwrappedBasicTest extends DatabindTestUtil
         public Integer n;
     }
 
+    // [databind#6672]: creator-parameter variant of Container1709
+    static class CreatorContainer6672 {
+        public final String name;
+        public final Unwrapped1709 u;
+
+        @JsonCreator
+        public CreatorContainer6672(@JsonProperty("name") String name,
+                @JsonUnwrapped Unwrapped1709 u) {
+            this.name = name;
+            this.u = u;
+        }
+    }
+
     // // // Inner types for @JsonUnwrapped with @JsonCreator [databind#1467]
 
     static class ExplicitWithoutName {
@@ -921,6 +934,26 @@ public class UnwrappedBasicTest extends DatabindTestUtil
         String json3 = a2q("{'s':'value'}");
         Container1709 result4 = MAPPER_DISABLED.readValue(json3, Container1709.class);
         assertNull(result4.u.n);
+    }
+
+    // [databind#6672]: USE_NULL_FOR_EMPTY_UNWRAPPED must also apply to
+    // @JsonUnwrapped creator parameters, not just fields/setters
+    @Test
+    public void testEmptyUnwrappedCreatorAsNull() throws Exception {
+        CreatorContainer6672 result = MAPPER_ENABLED.readValue(
+                a2q("{'name':'test'}"), CreatorContainer6672.class);
+        assertEquals("test", result.name);
+        assertNull(result.u);
+
+        CreatorContainer6672 result2 = MAPPER_ENABLED.readValue(
+                a2q("{'name':'test','s':'value'}"), CreatorContainer6672.class);
+        assertNotNull(result2.u);
+        assertEquals("value", result2.u.s);
+
+        CreatorContainer6672 result3 = MAPPER_DISABLED.readValue(
+                a2q("{'name':'test'}"), CreatorContainer6672.class);
+        assertNotNull(result3.u);
+        assertNull(result3.u.s);
     }
 
     /*
